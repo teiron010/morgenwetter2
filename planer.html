@@ -14,7 +14,7 @@ main{padding:14px 12px 28px;max-width:620px;margin:0 auto}
 h1{font:700 27px/1.1 'Libre Caslon Text',Georgia,serif;margin:0 0 10px}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:8px 12px;border:2.5px solid #17181a;border-radius:9px;background:#fff;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.foto input:focus-visible+img{outline:4px solid #1f4f9c;outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:4px solid #1f4f9c;outline-offset:2px}
 input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;padding:9px 10px;border:2.5px solid #17181a;border-radius:9px;background:#fff;font-size:16px}
 label{display:block;margin-top:12px}label>span{display:block;margin-bottom:4px}
 label.haken{display:flex;align-items:center;gap:10px;min-height:44px}label.haken input{width:24px;height:24px;accent-color:#17181a;flex:none}
@@ -37,9 +37,7 @@ button[aria-pressed=true]{background:#17181a;color:#f4f5f2}
 .arten{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px}
 .arten button{padding:6px 4px;font-size:15px}
 .reihe{display:flex;gap:8px;margin-top:14px}.reihe button{flex:1}
-.fotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:6px}
-.foto{margin:0;position:relative}.foto input{position:absolute;opacity:0;width:100%!important;height:100%;margin:0;cursor:pointer}.foto img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;border:3px solid transparent;border-radius:7px;background:#ddd}
-.foto input:checked+img{border-color:#b3261e;outline:3px solid #b3261e}.foto input:checked~b{display:block}.foto b{display:none;position:absolute;right:5px;top:5px;background:#b3261e;color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:8px}.mini img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;border:2.5px solid #17181a;border-radius:7px;background:#ddd}
 #schau{position:relative;margin:12px auto 0;width:min(100%,330px);aspect-ratio:3/4;border:9px solid #17181a;background:#ddd;overflow:hidden}#schau iframe{border:0;width:600px;height:800px;transform-origin:0 0}
 .meld{margin:8px 0 0}details{margin-top:12px}summary{cursor:pointer;min-height:36px}
 a{color:#1f4f9c}
@@ -60,11 +58,18 @@ a{color:#1f4f9c}
 'use strict';
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], ALLE = [1, 2, 3, 4, 5, 6, 7], $ = i => document.getElementById(i);
 const ART = { wetter: ['Morgenwetter', '#f0c81e', '#17181a'], sterne: ['Sternenhimmel', '#17181a', '#fff'], foto: ['Einzelnes Foto', '#b3261e', '#fff'], diashow: ['Diashow', '#2c6b43', '#fff'], gemaelde: ['Gemälde', '#1f4f9c', '#fff'], website: ['Website', '#fff', '#17181a'], integration: ['Integration', '#d9dcd6', '#17181a'] };
-const BASIS = 'https://integrations.paperlesspaper.de/', FERTIG = [['dwd-pollenflug', 'Pollenflug'], ['river-levels', 'Flusspegel'], ['air-quality', 'Luftqualität'], ['seasonal-produce', 'Obst und Gemüse der Saison'], ['moon-phase', 'Mondphase'], ['countdown-card', 'Countdown'], ['rss-news', 'Nachrichten (RSS)'], ['duden-wort-des-tages', 'Wort des Tages'], ['bird-of-the-day', 'Vogel des Tages'], ['fish-of-the-day', 'Fisch des Tages'], ['country-of-the-day', 'Land des Tages'], ['climate-stripes', 'Klimastreifen']];
-let plan = [{ von: '07:00', typ: 'wetter' }, { von: '09:00', typ: 'gemaelde' }, { von: '18:00', typ: 'sterne' }], pw = '', takt = 'Jede Stunde', offen = -1, entwurf = null, tag = (new Date().getDay() + 6) % 7 + 1, bekannt = false;
+const BASIS = 'https://integrations.paperlesspaper.de/', FERTIG = [['apple-photos-gallery', 'iCloud-Fotoalbum'], ['dwd-pollenflug', 'Pollenflug'], ['river-levels', 'Flusspegel'], ['air-quality', 'Luftqualität'], ['seasonal-produce', 'Obst und Gemüse der Saison'], ['moon-phase', 'Mondphase'], ['countdown-card', 'Countdown'], ['rss-news', 'Nachrichten (RSS)'], ['duden-wort-des-tages', 'Wort des Tages'], ['bird-of-the-day', 'Vogel des Tages'], ['fish-of-the-day', 'Fisch des Tages'], ['country-of-the-day', 'Land des Tages'], ['climate-stripes', 'Klimastreifen']];
+let plan = [{ von: '07:00', typ: 'wetter' }, { von: '09:00', typ: 'gemaelde' }, { von: '18:00', typ: 'sterne' }], takt = 'Jede Stunde', offen = -1, entwurf = null, tag = (new Date().getDay() + 6) % 7 + 1, bekannt = false;
 const h = (n, a = {}, ...k) => { const e = document.createElement(n); for (const [s, v] of Object.entries(a)) s.startsWith('on') ? e[s] = v : s in e && s !== 'list' && typeof v !== 'object' ? e[s] = v : s === 'style' ? Object.assign(e.style, v) : e.setAttribute(s, v); e.append(...k.filter(x => x != null)); return e; };
 const min = z => { const [a, b] = z.split(':'); return +a * 60 + +b; }, tageVon = e => Array.isArray(e.tage) && e.tage.length ? e.tage : ALLE;
-function sende() { parent.postMessage({ source: 'paperlesspaper-plugin', type: 'UPDATE_SETTINGS', payload: { plan, fotopasswort: pw } }, '*'); }
+// Der Server hängt die Einstellungen an die Webadresse an. Darum steht der Plan dort verkleinert.
+async function entpacke(p) {
+  if (typeof p !== 'string') return p; if (!p.startsWith('z1.')) return JSON.parse(p);
+  const u = Uint8Array.from(atob(p.slice(3).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+}
+async function packe(p) { let t = ''; for (const b of new Uint8Array(await new Response(new Blob([JSON.stringify(p)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())) t += String.fromCharCode(b); return 'z1.' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+const MAX = 5000; let sendung = 0;
+async function sende() { const ich = ++sendung, p = await packe(plan); if (ich === sendung && p.length <= MAX) parent.postMessage({ source: 'paperlesspaper-plugin', type: 'UPDATE_SETTINGS', payload: { plan: p } }, '*'); }
 function hoehe() { parent.postMessage({ source: 'paperlesspaper-plugin', type: 'SET_HEIGHT', payload: { height: Math.ceil(document.documentElement.getBoundingClientRect().height) } }, '*'); }
 new ResizeObserver(hoehe).observe(document.body);
 function name(e) {
@@ -74,7 +79,7 @@ function name(e) {
 function zusatz(e) {
   const t = [], d = tageVon(e); if (d.length < 7) t.push(d.join() === '1,2,3,4,5' ? 'Montag bis Freitag' : d.join() === '6,7' ? 'Am Wochenende' : d.map(x => TAGE[x - 1]).join(', '));
   if (e.typ === 'wetter') t.push(`${e.ort || 'Sachsenhausen'}, ${e.stil || 'Surreal'}`); if (e.typ === 'sterne') t.push(e.ort || 'Sachsenhausen');
-  if (e.typ === 'diashow') t.push(`${e.auswahl === 'gewaehlt' ? (e.fotos || []).length + ' Fotos' : 'Alle Fotos'}, neues Bild ${+e.wechsel === 24 ? 'jeden Tag' : +e.wechsel === 1 ? 'jede Stunde' : 'alle ' + (e.wechsel || 3) + ' Stunden'}`);
+  if (e.typ === 'diashow') t.push(`${(e.links || []).length} Fotos, neues Bild ${+e.wechsel === 24 ? 'jeden Tag' : +e.wechsel === 1 ? 'jede Stunde' : 'alle ' + (e.wechsel || 3) + ' Stunden'}`);
   if (e.typ === 'website') t.push('Website'); if (e.typ === 'integration') t.push('Integration'); return t.join(' · ');
 }
 function abschnitte(d) {   // was läuft an diesem Tag von 0 bis 24 Uhr
@@ -108,25 +113,25 @@ function editor() {
   const ar = h('div', { className: 'arten', role: 'group', 'aria-label': 'Inhalt' }); for (const [k, v] of Object.entries(ART)) ar.append(h('button', { textContent: v[0], 'aria-pressed': String(e.typ === k), onclick: () => { entwurf = { von: e.von, tage: e.tage, typ: k, ...(e.ort ? { ort: e.ort } : {}) }; editor(); } }));
   box.append(h('label', {}, h('span', { textContent: 'Was soll erscheinen?' })), ar); const inhalt = h('div'); box.append(inhalt); if (e.typ) details(e, inhalt);
   const meld = h('p', { className: 'meld', role: 'status' }), schau = h('div');
-  const pruef = () => !e.typ ? 'Wähl aus, was erscheinen soll.' : e.typ === 'website' && !/^(https:\/\/)?[^\s/:]+\.[^\s]+$/i.test((e.url || '').trim()) ? 'Bitte eine Adresse eingeben, die mit https:// beginnt.' : e.typ === 'integration' && !e.url ? 'Bitte eine Integration auswählen.' : e.typ === 'integration' && !e.name ? 'Diese Integration ist noch nicht geladen.' : e.typ === 'foto' && !(e.fotos || []).length ? 'Bitte ein Foto auswählen.' : e.typ === 'diashow' && e.auswahl === 'gewaehlt' && !(e.fotos || []).length ? 'Bitte mindestens ein Foto auswählen.' : '';
+  const pruef = () => !e.typ ? 'Wähl aus, was erscheinen soll.' : e.typ === 'website' && !/^(https:\/\/)?[^\s/:]+\.[^\s]+$/i.test((e.url || '').trim()) ? 'Bitte eine Adresse eingeben, die mit https:// beginnt.' : e.typ === 'integration' && !e.url ? 'Bitte eine Integration auswählen.' : e.typ === 'integration' && !e.name ? 'Diese Integration ist noch nicht geladen.' : (e.typ === 'foto' || e.typ === 'diashow') && !(e.links || []).length ? 'Bitte einen Link zu einem Bild eintragen, der mit https:// beginnt.' : '';
   box.append(h('div', { className: 'reihe' }, h('button', { textContent: 'Ansehen', onclick: () => { const f = pruef(); meld.textContent = f; if (!f) vorschau(e, schau); } }), h('button', { textContent: 'Abbrechen', onclick: () => { schliess(); male(); } })),
-    h('div', { className: 'reihe' }, h('button', { className: 'haupt', textContent: 'Übernehmen', onclick: () => { const f = pruef(); meld.textContent = f; if (f) return; if (e.url) e.url = e.url.trim(); if (offen < 0) plan.push(e); else plan[offen] = e; schliess(); sende(); male(); } })), meld, schau);
+    h('div', { className: 'reihe' }, h('button', { className: 'haupt', textContent: 'Übernehmen', onclick: async () => { const f = pruef(); meld.textContent = f; if (f) return; if (e.url) e.url = e.url.trim(); const neu = offen < 0 ? [...plan, e] : plan.map((x, i) => i === offen ? e : x); if ((await packe(neu)).length > MAX) { meld.textContent = 'Der Plan ist zu voll. Bitte ein paar Bildlinks oder Einträge entfernen.'; return; } if (e !== entwurf) return; plan = neu; schliess(); sende(); male(); } })), meld, schau);
 }
 function vorschau(e, ziel) {
   const f = h('iframe', { title: 'Vorschau', src: 'plan.html' }), k = h('div', { id: 'schau' }, f); ziel.replaceChildren(k, h('p', { className: 'meld' }, h('small', { textContent: e.typ === 'website' ? 'Bleibt das Bild leer oder grau, erlaubt diese Website keine Einbettung. Dann geht sie nur direkt über „Webseite“ in der App.' : 'Das Laden kann ein paar Sekunden dauern.' })));
-  const p = () => { f.style.transform = `scale(${k.clientWidth / 600})`; }; p(); new ResizeObserver(p).observe(k); f.onload = () => f.contentWindow.postMessage({ type: 'INIT', cmd: 'message', data: { meta: { pluginSettings: { plan: [], fotopasswort: pw, nur: e } } } }, location.origin); k.scrollIntoView({ block: 'nearest' });
+  const p = () => { f.style.transform = `scale(${k.clientWidth / 600})`; }; p(); new ResizeObserver(p).observe(k); f.onload = () => f.contentWindow.postMessage({ type: 'INIT', cmd: 'message', data: { meta: { pluginSettings: { plan: [], nur: e } } } }, location.origin); k.scrollIntoView({ block: 'nearest' });
 }
 function details(e, box) {
   box.replaceChildren();
   if (e.typ === 'wetter' || e.typ === 'sterne') box.append(feld('Für welchen Ort?', text(e.ort || 'Sachsenhausen', v => { e.ort = v; })));
   if (e.typ === 'wetter') box.append(feld('Kunststil', wahl(['Surreal', 'Impressionismus', 'Pop-Art', 'Jeden Tag anders'].map(x => [x, x]), e.stil || 'Surreal', v => { e.stil = v; })));
   if (e.typ === 'foto' || e.typ === 'diashow') {
-    if (e.typ === 'diashow') {
-      box.append(feld('Welche Fotos?', wahl([['alle', 'Alle aus der Foto-Post, auch neue'], ['gewaehlt', 'Nur ausgewählte']], e.auswahl || 'alle', v => { e.auswahl = v; details(e, box); })),
-        feld('Wie oft kommt ein neues Bild?', wahl([[1, 'Jede Stunde'], [3, 'Alle 3 Stunden'], [6, 'Alle 6 Stunden'], [24, 'Jeden Tag']], e.wechsel || 3, v => { e.wechsel = +v; })), feld('Reihenfolge', wahl([['reihe', 'Der Reihe nach'], ['zufall', 'Zufällig']], e.folge || 'reihe', v => { e.folge = v; })));
-      if (e.auswahl !== 'gewaehlt') { const c = h('input', { type: 'checkbox', checked: e.neuzuerst !== false }); c.onchange = () => { e.neuzuerst = c.checked; }; box.append(h('label', { className: 'haken' }, c, 'Neue Post zuerst einen Tag lang zeigen')); }
-    }
-    const g = h('div'); let uhr; const p = text(pw, v => { pw = v.trim(); clearTimeout(uhr); uhr = setTimeout(() => { sende(); fotos(e, g); }, 700); }, { autocomplete: 'off', spellcheck: false }); box.append(feld('Foto-Passwort', p, 'Steht auf der Seite Foto-Post unter „Einmal einrichten“.'), g, h('p', { className: 'meld' }, h('a', { href: 'fotopost.html', target: '_blank', rel: 'noopener', textContent: 'Neue Fotos hinzufügen' }))); fotos(e, g);
+    const dia = e.typ === 'diashow', g = h('div'); let uhr;
+    const lies = v => { e.links = v.split(/\s+/).filter(u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u)).slice(0, dia ? 60 : 1); clearTimeout(uhr); uhr = setTimeout(() => bilder(e, g), 600); };
+    const a = { inputMode: 'url', placeholder: 'https://…/bild.jpg', autocapitalize: 'off', spellcheck: false }, t = dia ? h('textarea', { rows: 5, value: (e.links || []).join('\n'), ...a }) : text((e.links || [])[0], lies, a); if (dia) t.oninput = () => lies(t.value);
+    box.append(feld(dia ? 'Links zu den Bildern' : 'Link zum Bild', t, dia ? 'Ein Link pro Zeile. Jeder Link muss direkt zu einem Bild führen.' : 'Der Link muss direkt zum Bild führen, nicht zu einem Album.'), g, h('p', { className: 'meld' }, h('small', { textContent: 'An Bilder aus der App kommt der Tagesplan nicht heran. Plane sie dort mit der „Playlist“ ein.' })));
+    if (dia) box.append(feld('Wie oft kommt ein neues Bild?', wahl([[1, 'Jede Stunde'], [3, 'Alle 3 Stunden'], [6, 'Alle 6 Stunden'], [24, 'Jeden Tag']], e.wechsel || 3, v => { e.wechsel = +v; })), feld('Reihenfolge', wahl([['reihe', 'Der Reihe nach'], ['zufall', 'Zufällig']], e.folge || 'reihe', v => { e.folge = v; })));
+    bilder(e, g);
   }
   if (e.typ === 'website') box.append(feld('Adresse der Website', text(e.url, v => { e.url = v; }, { inputMode: 'url', placeholder: 'https://…', autocapitalize: 'off' })), feld('Darstellung', wahl([['gross', 'Große Schrift'], ['normal', 'Normal'], ['klein', 'Klein, zeigt mehr']], e.ansicht || 'normal', v => { e.ansicht = v; })));
   if (e.typ === 'integration') {
@@ -152,23 +157,16 @@ async function manifest(e, box) {
     if (m.settingsPage || m.requiresGoogleCalendar) box.append(h('p', { className: 'meld' }, h('small', { textContent: 'Diese Integration hat eine eigene Einstellungsseite. Hier sind vielleicht nicht alle Möglichkeiten verfügbar.' })));
   } catch (x) { if (e.url === url) { e.name = ''; box.replaceChildren(h('p', { className: 'meld', textContent: 'Diese Integration konnte ich nicht laden. Stimmt die Adresse?' })); } }
 }
-async function auf(u) { const p = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']), k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u.slice(0, 16), iterations: 100000, hash: 'SHA-256' }, p, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(16, 28) }, k, u.slice(28)); }
-async function fotos(e, box) {
-  const alle = e.typ === 'diashow' && e.auswahl !== 'gewaehlt'; if (!pw) return box.replaceChildren();
-  box.replaceChildren(h('p', { className: 'meld', textContent: 'Fotos werden geladen …' })); let l = []; try { const a = await fetch('post/liste.json?t=' + Date.now(), { cache: 'no-store' }); if (a.ok) l = await a.json(); } catch (x) { /* leer */ }
-  if (!l.length) return box.replaceChildren(h('p', { className: 'meld', textContent: 'Noch keine Fotos in der Foto-Post.' }));
-  try { await auf(new Uint8Array(await (await fetch(`post/${encodeURIComponent(l[0].id)}.bin`)).arrayBuffer())); } catch (x) { return box.replaceChildren(h('p', { className: 'meld', textContent: 'Dieses Passwort passt nicht zu den Fotos.' })); }
-  if (alle) return box.replaceChildren(h('p', { className: 'meld', textContent: l.length === 1 ? 'Passt. 1 Foto ist da.' : `Passt. ${l.length} Fotos sind da.` }));
-  e.fotos = (e.fotos || []).filter(i => l.some(f => f.id === i)); const g = h('div', { className: 'fotos' });
-  for (const f of l) { const c = h('input', { type: e.typ === 'foto' ? 'radio' : 'checkbox', name: 'foto', checked: e.fotos.includes(f.id) }), im = h('img', { alt: 'Foto vom ' + new Date(f.t).toLocaleDateString('de-DE') }); c.onchange = () => { e.fotos = e.typ === 'foto' ? [f.id] : c.checked ? [...e.fotos, f.id] : e.fotos.filter(i => i !== f.id); }; g.append(h('label', { className: 'foto' }, c, im, h('b', { textContent: '✓' }))); fetch(`post/${encodeURIComponent(f.id)}.bin`).then(r => r.arrayBuffer()).then(b => auf(new Uint8Array(b))).then(p => { im.src = URL.createObjectURL(new Blob([p], { type: 'image/jpeg' })); }).catch(() => {}); }
-  box.replaceChildren(g);
+function bilder(e, box) {   // zeigt gleich, ob die Links wirklich Bilder sind
+  const l = e.links || [], g = h('div', { className: 'mini' }), m = h('p', { className: 'meld', role: 'status' }); box.replaceChildren(...(l.length ? [g, m] : [])); let kaputt = 0;
+  l.forEach((u, i) => { const im = h('img', { alt: 'Bild ' + (i + 1), referrerPolicy: 'no-referrer' }); im.onerror = () => { im.remove(); kaputt++; m.textContent = l.length === 1 ? 'Dieser Link führt nicht direkt zu einem Bild.' : kaputt === 1 ? 'Ein Link führt nicht direkt zu einem Bild.' : `${kaputt} Links führen nicht direkt zu einem Bild.`; }; im.src = u; g.append(im); });
 }
 $('neu').onclick = () => oeffne(-1);
 // Die App schickt ihre Einstellungen öfter. Nur die ersten zählen, danach gilt, was hier geändert wurde.
-addEventListener('message', v => {
+addEventListener('message', async v => {
   if (v.source !== parent || bekannt) return; const m = v.data; if (!m || m.type !== 'INIT' || !m.payload) return; bekannt = true; const s = m.payload.settings || {};
-  let p = s.plan; if (typeof p === 'string') try { p = JSON.parse(p); } catch (e) { p = null; } if (Array.isArray(p)) plan = p.filter(e => e && ART[e.typ] && /^\d{2}:\d{2}$/.test(e.von)); else sende();
-  if (typeof s.fotopasswort === 'string') pw = s.fotopasswort; male(); hoehe();
+  let p; try { p = await entpacke(s.plan); } catch (e) { p = null; } if (Array.isArray(p)) plan = p.filter(e => e && ART[e.typ] && /^\d{2}:\d{2}$/.test(e.von)); else sende();
+  male(); hoehe();
 });
 male();
 </script>
