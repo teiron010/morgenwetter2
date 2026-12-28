@@ -1,0 +1,21 @@
+{
+  "name": "Sternenhimmel",
+  "version": "2.0.0",
+  "description": "Der aktuelle Himmel mit Sternbildern, Planeten und Mond.",
+  "timezone": "Europe/Berlin",
+  "renderPage": "./sterne.html",
+  "nativeSettings": {
+    "ort": "Sachsenhausen"
+  },
+  "formSchema": {
+    "type": "object",
+    "properties": {
+      "ort": {
+        "type": "string",
+        "title": "Für welchen Ort?",
+        "description": "Name der Stadt, zum Beispiel: Frankfurt",
+        "default": "Sachsenhausen"
+      }
+    }
+  }
+}
