@@ -1,0 +1,49 @@
+{
+  "name": "24 Fenster",
+  "version": "1.0.0",
+  "description": "Adventskalender oder Countdown: Jeden Tag geht in Sachsenhausen ein Licht an.",
+  "timezone": "Europe/Berlin",
+  "renderPage": "./advent.html",
+  "nativeSettings": {
+    "zaehlt": "Advent, 1. bis 24. Dezember",
+    "ziel": "",
+    "anlass": "",
+    "texte": ""
+  },
+  "formSchema": {
+    "type": "object",
+    "properties": {
+      "zaehlt": {
+        "type": "string",
+        "title": "Worauf wird gewartet?",
+        "enum": [
+          "Advent, 1. bis 24. Dezember",
+          "Countdown zu einem eigenen Tag"
+        ],
+        "default": "Advent, 1. bis 24. Dezember"
+      },
+      "ziel": {
+        "type": "string",
+        "format": "date",
+        "title": "Der große Tag",
+        "description": "Nur für den Countdown. An diesem Tag geht Fenster 24 auf.",
+        "default": ""
+      },
+      "anlass": {
+        "type": "string",
+        "title": "Anlass",
+        "description": "Nur für den Countdown, zum Beispiel: Unsere Reise",
+        "maxLength": 40,
+        "default": ""
+      },
+      "texte": {
+        "type": "string",
+        "format": "textarea",
+        "title": "Eigene Sätze",
+        "description": "Freiwillig, höchstens 120 Zeichen pro Zeile. Jede Zeile gehört zu einem Fenster, die erste zu Fenster 1. Bleibt eine Zeile leer, erscheint mein Satz.",
+        "maxLength": 2600,
+        "default": ""
+      }
+    }
+  }
+}
