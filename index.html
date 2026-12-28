@@ -187,6 +187,9 @@ function kunststil(m, tag) {
 }
 function gruss(tag) {
   const [, m, t] = tag.split('-').map(Number);
+  // Datum aus der App: 2027-05-14 oder 14.05., gilt jedes Jahr
+  const g = String(E.grusstag || ''), i = g.match(/^\d{4}-(\d{2})-(\d{2})/), k = g.match(/^\s*(\d{1,2})\.\s*(\d{1,2})/);
+  if (E.grusstext && ((i && +i[1] === m && +i[2] === t) || (k && +k[2] === m && +k[1] === t))) return E.grusstext;
   for (const z of String(E.gruesse || '').split('\n')) {
     const x = z.trim().match(/^(\d{1,2})\.\s*(\d{1,2})\.?(?:\d{4})?[\s:]+(.+)$/);
     if (x && +x[1] === t && +x[2] === m) return x[3];
@@ -240,7 +243,7 @@ function zeigeWetter(w, d) {
   l.textContent = datum(d, w.motiv === 'reissverschluss' || datum(d).length > 23); const on = teil(r, 'span', w.ort); kl.textContent = lage(w); r.append(kl); k.append(l, r);
   { const frei = 508 - l.offsetWidth, br = on.offsetWidth; if (br > frei) on.style.fontSize = 24 * frei / br * .98 + 'px'; }
   el('grad', grad(w.gross), m.top);
-  const s = el('satz', null, m.bot); [w.gruss || w.satz[0], w.satz[1]].forEach(z => einpassen(teil(s, 'div', z), 528));
+  const s = el('satz', null, m.bot); [w.gruss || w.satz[0], w.gruss && w.klar ? w.klar : w.satz[1]].forEach(z => einpassen(teil(s, 'div', z), 528));
   el('quelle', QUELLE, m.bot);
 }
 async function zeigeBild(d) {
@@ -293,7 +296,13 @@ function uebernimm(m) {
   if (!p) return false;
   if (s) {
     if (typeof s.ort === 'string' && s.ort.trim()) E.ort = s.ort.trim();
-    if (['surreal', 'gemischt', 'impressionismus', 'popart'].includes(s.stil)) E.stil = s.stil;
+    const st = { 'surreal': 'surreal', 'jeden tag anders': 'gemischt', 'gemischt': 'gemischt', 'impressionismus': 'impressionismus', 'pop-art': 'popart', 'popart': 'popart' }[String(s.stil).toLowerCase()];
+    if (st) E.stil = st;
+    if (typeof s.wann === 'string') {
+      const z = s.wann.match(/(\d{1,2})\s*bis\s*(\d{1,2})/);
+      if (z) { E.anzeige = 'morgens'; E.von = +z[1]; E.bis = +z[2]; } else E.anzeige = 'wetter';
+    }
+    if (typeof s.grusstag === 'string' || typeof s.grusstext === 'string') { E.grusstag = String(s.grusstag || ''); E.grusstext = String(s.grusstext || '').trim(); }
     if (['wetter', 'morgens'].includes(s.anzeige)) E.anzeige = s.anzeige;
     for (const k of ['von', 'bis']) if (s[k] !== '' && s[k] != null && +s[k] >= 0 && +s[k] <= 24) E[k] = +s[k];
     if (typeof s.gruesse === 'string') E.gruesse = s.gruesse;

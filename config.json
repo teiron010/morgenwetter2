@@ -1,63 +1,60 @@
 {
   "name": "Morgenwetter",
-  "version": "1.0.0",
-  "description": "Das Wetter als gezeichnetes Bild: je nach Vorhersage ein anderes Motiv mit Temperatur und Uhrzeiten.",
+  "version": "1.2.0",
+  "description": "Zeigt das Wetter von heute als gezeichnetes Bild.",
   "timezone": "Europe/Berlin",
   "renderPage": "./index.html",
   "nativeSettings": {
     "ort": "Sachsenhausen",
-    "stil": "surreal",
-    "anzeige": "wetter",
-    "von": 7,
-    "bis": 9,
-    "gruesse": ""
+    "wann": "Morgens 7 bis 9 Uhr, danach Gemälde",
+    "stil": "Surreal",
+    "grusstag": "",
+    "grusstext": ""
   },
   "formSchema": {
     "type": "object",
     "properties": {
       "ort": {
         "type": "string",
-        "title": "Ort",
-        "description": "Stadt oder Stadtteil. Gibt es den Namen mehrfach, das Bundesland ergänzen: Neustadt, Bayern",
+        "title": "Für welchen Ort?",
+        "description": "Name der Stadt, zum Beispiel: Frankfurt",
         "default": "Sachsenhausen"
+      },
+      "wann": {
+        "type": "string",
+        "title": "Wann soll das Wetter zu sehen sein?",
+        "enum": [
+          "Morgens 7 bis 9 Uhr, danach Gemälde",
+          "Morgens 6 bis 8 Uhr, danach Gemälde",
+          "Morgens 8 bis 10 Uhr, danach Gemälde",
+          "Den ganzen Tag"
+        ],
+        "default": "Morgens 7 bis 9 Uhr, danach Gemälde"
       },
       "stil": {
         "type": "string",
-        "title": "Kunststil",
-        "description": "Impressionismus und Pop-Art gibt es für je drei Wetterlagen, sonst erscheint das surreale Bild.",
-        "enum": ["surreal", "gemischt", "impressionismus", "popart"],
-        "enumNames": ["Surreal", "Gemischt, täglich wechselnd", "Impressionismus", "Pop-Art"],
-        "default": "surreal"
+        "title": "Wie sollen die Bilder aussehen?",
+        "enum": [
+          "Surreal",
+          "Impressionismus",
+          "Pop-Art",
+          "Jeden Tag anders"
+        ],
+        "default": "Surreal"
       },
-      "gruesse": {
+      "grusstag": {
         "type": "string",
-        "title": "Besondere Tage",
-        "description": "Eine Zeile je Tag, erst das Datum, dann der Gruß. Beispiel: 24.12. Frohe Weihnachten!",
-        "format": "textarea",
-        "rows": 4,
+        "format": "date",
+        "title": "Geburtstag oder besonderer Tag",
+        "description": "Freiwillig. Das Jahr ist egal, der Gruß erscheint jedes Jahr.",
         "default": ""
       },
-      "anzeige": {
+      "grusstext": {
         "type": "string",
-        "title": "Wann das Wetter kommt",
-        "description": "Mit dem Scheduler der App: immer. Ohne Scheduler: nur morgens, danach Gemälde.",
-        "enum": ["wetter", "morgens"],
-        "enumNames": ["Immer Wetter", "Nur morgens, danach Gemälde"],
-        "default": "wetter"
-      },
-      "von": {
-        "type": "integer",
-        "title": "Morgens von (Uhr)",
-        "minimum": 0,
-        "maximum": 23,
-        "default": 7
-      },
-      "bis": {
-        "type": "integer",
-        "title": "Morgens bis (Uhr)",
-        "minimum": 1,
-        "maximum": 24,
-        "default": 9
+        "title": "Gruß an diesem Tag",
+        "description": "Freiwillig, zum Beispiel: Alles Gute zum Geburtstag!",
+        "maxLength": 60,
+        "default": ""
       }
     }
   }
