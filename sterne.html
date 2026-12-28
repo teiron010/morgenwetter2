@@ -343,54 +343,51 @@ function zeigeSterne(d0, ort) {
   let d = morgens ? new Date(d0.getTime() - j.min * 6e4) : d0;
   if (hell) { d = new Date(d0.getTime() + (1320 - j.min) * 6e4); if (!dunkel(d, ort)) d = new Date(d.getTime() + 36e5); }
   const g = gestirne(d), u = uhr(d);
-  const X = 300, Yy = 366, R = 262, f1 = n => n.toFixed(1);
-  const ort2 = p => { const [h, a] = horizont(p, d, ort), r = R * Math.tan((90 - h) / 2 * RAD); return [X - r * Math.sin(a * RAD), Yy - r * Math.cos(a * RAD), h]; };
-  let linien = '', sterne = {}, namen = '', belegt = [];
-  const frei = (x, y, b, h) => { const k = [x - b / 2, y - h, x + b / 2, y + 4]; if (belegt.some(o => k[0] < o[2] && k[2] > o[0] && k[1] < o[3] && k[3] > o[1])) return false; belegt.push(k); return true; };
-  for (const [, , , ls] of HIMMEL.l) for (const l of ls) for (let i = 0; i + 3 < l.length; i += 2) {
-    const a = ort2(praez([l[i] / 10, l[i + 1] / 10], g.T)), b = ort2(praez([l[i + 2] / 10, l[i + 3] / 10], g.T));
-    if (a[2] > -12 && b[2] > -12) linien += `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}`;
+  // Blick von Sachsenhausen nach Norden über den Main
+  const f0 = 34 * RAD, SK = 268, f1 = n => n.toFixed(1), hz = p => horizont(praez(p, g.T), d, ort);
+  const pr = ([h, a]) => { const l = (a > 180 ? a - 360 : a) * RAD, H = h * RAD, c = Math.sin(f0) * Math.sin(H) + Math.cos(f0) * Math.cos(H) * Math.cos(l); if (c < -.3) return null; const k = 2 / (1 + c); return [300 + SK * k * Math.cos(H) * Math.sin(l), 372 - SK * k * (Math.cos(f0) * Math.sin(H) - Math.sin(f0) * Math.cos(H) * Math.cos(l)), h]; };
+  const STADT = 'M0 0V-40H22V-78L38 -98L54 -78V-40H66V-120H84V-150H92V-196H97V-150H116V-120H122V-52H138V-128Q156 -138 174 -128V-60H190V-92H214V-34H232V-58L248 -74L264 -58V-30L286 -46L308 -30V-60H330V-22H352L372 -40L392 -22V-88H400V-122Q403 -146 414 -152L417 -186L420 -152Q431 -146 434 -122V-88H442V-52L470 -72L498 -52V-24H516V-104L532 -114V-24H538V-118L556 -104V-24H600V0Z';
+  const RED = '#b3261e', oben = 102, dach = 606, drin = p => p && p[2] > 0 && p[0] > -40 && p[0] < 640 && p[1] > oben - 40 && p[1] < dach;
+  const zug = c => { let o = '', pk = []; for (const l of c[3]) for (let i = 0; i + 3 < l.length; i += 2) { const p = pr(hz([l[i] / 10, l[i + 1] / 10])), r = pr(hz([l[i + 2] / 10, l[i + 3] / 10])); if (p && r && p[2] > 0 && r[2] > 0 && Math.hypot(p[0] - r[0], p[1] - r[1]) < 420) { o += `M${f1(p[0])} ${f1(p[1])}L${f1(r[0])} ${f1(r[1])}`; pk.push(p, r); } } return [o, pk]; };
+  // Die bekannten Bilder, die gerade gut über der Stadt stehen, werden gelb und bekommen ihren Namen.
+  const ruf = ['Großer Bär', 'Kleiner Bär', 'Kassiopeia', 'Fuhrmann', 'Schwan', 'Perseus', 'Zwillinge', 'Löwe', 'Pegasus', 'Andromeda', 'Kepheus', 'Leier'];
+  const sicht = p => p[0] > 8 && p[0] < 592 && p[1] > oben + 6 && p[1] < 500; let blau = '', gelb = '', namen = ''; const wahl = [], belegt = [[82, 404, 122, 606], [396, 414, 438, 606]];
+  for (const c of HIMMEL.l) { const [z, pk] = zug(c), r = ruf.indexOf(c[0]); if (r >= 0 && pk.length && pk.filter(sicht).length / pk.length > .75) wahl.push([r, c[0], z, pk]); else blau += z; }
+  wahl.sort((x, y) => x[0] - y[0]); for (const w of wahl.splice(4)) blau += w[2];
+  const frei = k => k[0] > 10 && k[2] < 590 && k[1] > oben + 4 && k[3] < 452 && !belegt.some(o => k[0] < o[2] && k[2] > o[0] && k[1] < o[3] && k[3] > o[1]);
+  const punkte = HIMMEL.s.map(([ra, de, m]) => { const p = pr(hz([ra / 10, de / 10])); return drin(p) && p[2] > 1 ? [p[0], p[1], m / 10] : null; }).filter(Boolean);
+  let planeten = '', mond = ''; const hinten = [];
+  for (const n of ['Venus', 'Mars', 'Jupiter', 'Saturn', 'Mond']) {
+    const h = horizont(g[n], d, ort); if (h[0] < 4) continue; const p = pr(h); if (!(p && p[0] > 24 && p[0] < 576 && p[1] > oben + 24 && p[1] < 470)) { if (n !== 'Mond') hinten.push(n); continue; }
+    belegt.push([p[0] - 24, p[1] - 24, p[0] + 24, p[1] + 24]);
+    if (n === 'Mond') { const r = 20, k = r * (1 - 2 * g.licht), v = g.zunehmend ? 1 : -1; mond = `<g transform="translate(${f1(p[0])} ${f1(p[1])})"><circle r="${r}" fill="${K}" stroke="${W}" stroke-width="2"></circle><path d="M0 ${-r}A${r} ${r} 0 0 ${v > 0 ? 1 : 0} 0 ${r}A${f1(Math.abs(k))} ${r} 0 0 ${(k > 0) === (v > 0) ? 0 : 1} 0 ${-r}Z" fill="${Y}"></path></g>`; }
+    else { planeten += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="8" fill="${RED}" stroke="${W}" stroke-width="2.5"></circle><text x="${f1(p[0])}" y="${f1(p[1] + 29)}" text-anchor="middle" font-size="19" font-weight="700" fill="${W}" stroke="${K}" stroke-width="6" paint-order="stroke">${n}</text>`; belegt.push([p[0] - 38, p[1] + 10, p[0] + 38, p[1] + 34]); }
   }
-  for (const [ra, de, m] of HIMMEL.s) {
-    const p = ort2(praez([ra / 10, de / 10], g.T)); if (p[2] < 0) continue;
-    const r = Math.max(1.8, 9 - m / 10 * 1.75), k = (Math.round(r * 2) / 2).toFixed(1); (sterne[k] = sterne[k] || []).push(`M${f1(p[0])} ${f1(p[1])}h0`);
+  for (const [, n, z, pk] of wahl) {
+    gelb += z; const q2 = pk.filter(sicht), xs = q2.map(p => p[0]), ys = q2.map(p => p[1]), l = Math.min(...xs), r = Math.max(...xs), o = Math.min(...ys), u = Math.max(...ys), b = n.length * 11 + 6, mx = Math.max(12 + b / 2, Math.min(588 - b / 2, (l + r) / 2));
+    const orte = [[mx, u + 26], [mx, o - 12], [r + b / 2 + 8, (o + u) / 2], [l - b / 2 - 8, (o + u) / 2], [mx, (o + u) / 2], [r + b / 2 + 8, o + 14], [l - b / 2 - 8, u]];
+    const an = ([x, y]) => [x - b / 2, y - 18, x + b / 2, y + 6]; const nah = k => pk.filter(p => p[0] > k[0] && p[0] < k[2] && p[1] > k[1] && p[1] < k[3]).length + punkte.filter(p => p[2] < 2.5 && p[0] > k[0] && p[0] < k[2] && p[1] > k[1] && p[1] < k[3]).length;
+    const gut = orte.filter(p => frei(an(p))).sort((x, y) => nah(an(x)) - nah(an(y)))[0]; if (!gut) continue; belegt.push(an(gut));
+    namen += `<text x="${f1(gut[0])}" y="${f1(gut[1])}" text-anchor="middle" font-size="20" font-weight="700" fill="${Y}" stroke="${K}" stroke-width="6" paint-order="stroke">${n}</text>`;
   }
-  const wandler = [], sicht = [];
-  for (const n of ['Venus', 'Mars', 'Jupiter', 'Saturn']) { const p = ort2(g[n]); if (p[2] < 4) continue; sicht.push(n); wandler.push([n, p]); }
-  const mo = ort2(g.Mond); let mond = '';
-  if (mo[2] > 2) {
-    const r = 17, k = r * (1 - 2 * g.licht), s = g.zunehmend ? 1 : -1;   // beleuchtete Seite: zunehmend rechts
-    mond = `<g transform="translate(${f1(mo[0])} ${f1(mo[1])})"><circle r="${r + 3}" fill="${B}"></circle><circle r="${r}" fill="${K}" stroke="${W}" stroke-width="2"></circle><path d="M0 ${-r}A${r} ${r} 0 0 ${s > 0 ? 1 : 0} 0 ${r}A${f1(Math.abs(k))} ${r} 0 0 ${(k > 0) === (s > 0) ? 0 : 1} 0 ${-r}Z" fill="${Y}"></path></g>`;
-    belegt.push([mo[0] - 22, mo[1] - 22, mo[0] + 22, mo[1] + 22]);
-  }
-  let pl = '';
-  for (const [, p] of wandler) belegt.push([p[0] - 11, p[1] - 11, p[0] + 11, p[1] + 11]);
-  for (const [n, p] of wandler) {
-    // freie Seite für den Namen suchen: rechts, links, darunter, darüber
-    const b = n.length * 10.5 + 6, orte = [[p[0] + 14 + b / 2, p[1] + 6], [p[0] - 14 - b / 2, p[1] + 6], [p[0], p[1] + 30], [p[0], p[1] - 16]];
-    const o = orte.find(([a, c]) => Math.hypot(Math.abs(a - X) + b / 2, c - Yy) < R - 4 && frei(a, c, b, 17)) || orte[2];
-    pl += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="8" fill="#b3261e" stroke="${W}" stroke-width="2.5"></circle><text x="${f1(o[0])}" y="${f1(o[1])}" text-anchor="middle" font-size="19" font-weight="700" fill="${W}" stroke="${B}" stroke-width="5" paint-order="stroke">${n}</text>`;
-  }
-  const kand = HIMMEL.l.filter(l => l[1] <= 2).map(l => [l, ort2(praez([l[2][0] / 10, l[2][1] / 10], g.T))]).filter(k => k[1][2] > 14).sort((a, b) => a[0][1] - b[0][1] || b[1][2] - a[1][2]);
-  let zahl = 0;
-  for (const [l, p] of kand) {
-    const b = l[0].length * 8.6 + 8; if (zahl > 13 || Math.hypot(Math.abs(p[0] - X) + b / 2, p[1] - Yy) > R - 6) continue;
-    if (!frei(p[0], p[1], b, 17)) continue;
-    zahl++; namen += `<text x="${f1(p[0])}" y="${f1(p[1])}" text-anchor="middle" font-size="16" fill="${W}" stroke="${B}" stroke-width="5" paint-order="stroke">${l[0]}</text>`;
-  }
-  const st = Object.entries(sterne).map(([k, v]) => `<path d="${v.join('')}" stroke="${W}" stroke-width="${k}" stroke-linecap="round"></path>`).join('');
-  const ri = [['N', 0, -1], ['O', -1, 0], ['S', 0, 1], ['W', 1, 0]].map(([t, x, y]) => `<circle cx="${X + x * R}" cy="${Yy + y * R}" r="16" fill="${K}"></circle><text x="${X + x * R}" y="${Yy + y * R + 8}" text-anchor="middle" font-size="23" font-weight="700" fill="${W}">${t}</text>`).join('');
-  blatt.innerHTML = `<svg aria-hidden="true" width="600" height="800" viewBox="0 0 600 800" font-family="'Libre Caslon Text', Georgia, serif">
-<circle cx="${X}" cy="${Yy}" r="${R}" fill="${B}"></circle><clipPath id="hk"><circle cx="${X}" cy="${Yy}" r="${R}"></circle></clipPath>
-<g clip-path="url(#hk)"><path d="${linien}" stroke="${Y}" stroke-width="1.3" stroke-linecap="round" fill="none"></path>${st}${namen}${pl}${mond}</g>
-<circle cx="${X}" cy="${Yy}" r="${R}" fill="none" stroke="${W}" stroke-width="4"></circle>${ri}
-<path d="M508 716L470 560M536 712L498 554M504 698L532 692M498 674L526 667M493 650L520 643M487 626L514 619M481 602L508 595M475 578L502 571" stroke="${W}" stroke-width="5" stroke-linecap="round"></path>
-<g transform="translate(494 640) scale(1.05)"><path d="M-7 -24L-9 0H-3L0 -20L3 0H9L7 -24Z" fill="${W}"></path><path d="M0 -62Q-9 -62 -13 -20H13Q9 -62 0 -62Z" fill="#b3261e"></path><path d="M-6 -48L-26 -74" stroke="#b3261e" stroke-width="7" stroke-linecap="round"></path><circle cx="0" cy="-69" r="8" fill="${W}"></circle><path d="M-30 -98L-26 -86L-14 -82L-26 -78L-30 -66L-34 -78L-46 -82L-34 -86Z" fill="${Y}"></path></g></svg>`;
+  const gr = {}; let zacken = '';
+  for (const [x, y, m] of punkte) { if (m <= 1.6) { const r = 14 - m * 2; let z = ''; for (let i = 0; i < 8; i++) { const w = Math.PI * i / 4 - Math.PI / 2, k = i % 2 ? r * .28 : r; z += (i ? 'L' : 'M') + f1(x + k * Math.cos(w)) + ' ' + f1(y + k * Math.sin(w)); } zacken += z + 'Z'; } else { const r = (Math.round(Math.max(2.2, 9 - m * 1.6) * 2) / 2).toFixed(1); (gr[r] = gr[r] || []).push(`M${f1(x)} ${f1(y)}h0`); } }
+  const st = Object.entries(gr).map(([r, v]) => `<path d="${v.join('')}" stroke="${W}" stroke-width="${r}" stroke-linecap="round"></path>`).join('');
+  let streifen = '', fenster = '', wasser = '', nr = 0;
+  for (let y = 330; y < dach; y += 14) streifen += `M0 ${y}h600v${f1(1 + 11 * (y - 330) / 276)}H0z`;
+  for (const [x, y, sp, ze] of [[72, 494, 3, 6], [89, 466, 2, 1], [144, 486, 2, 6], [195, 522, 1, 4], [312, 554, 1, 2], [519, 512, 1, 4], [543, 512, 1, 4], [404, 494, 2, 3]]) for (let i = 0; i < ze; i++) for (let k = 0; k < sp; k++) { nr++; if (morgens ? nr % 9 === 0 : (nr * 7) % 10 < 7) fenster += `M${x + k * 15} ${y + i * 17}h8v9h-8z`; }
+  for (let i = 0; i < 26; i++) { const x = (i * 97 + 31) % 560, y = 622 + (i * 53) % 62; if (!morgens || i % 3 === 0) wasser += `M${x} ${y}h${14 + (i * 17) % 34}`; }
+  blatt.innerHTML = `<svg aria-hidden="true" width="600" height="800" viewBox="0 0 600 800" fill="none" font-family="'Libre Caslon Text', Georgia, serif">
+<path d="${streifen}" fill="${B}"></path><clipPath id="hk"><path d="M0 ${oben}H600V${dach}H0Z"></path></clipPath>
+<g clip-path="url(#hk)"><path d="${blau}" stroke="${B}" stroke-width="2.2" stroke-linecap="round"></path><path d="${gelb}" stroke="${Y}" stroke-width="2.6" stroke-linecap="round"></path>${st}<path d="${zacken}" fill="${W}"></path>${mond}${planeten}${namen}</g>
+<path transform="translate(0 ${dach})" d="${STADT}" fill="${K}" stroke="${W}" stroke-width="2.5"></path><path d="${fenster}" fill="${Y}"></path>
+<rect y="${dach}" width="600" height="84" fill="${B}"></rect><path d="${wasser}" stroke="${Y}" stroke-width="4" stroke-linecap="round"></path><path d="M0 ${dach}H600" stroke="${W}" stroke-width="3"></path></svg>`;
   blatt.style.background = document.body.style.background = K;
-  const k = el('kopf', null, W), l = teil(k, 'div', datum(morgens ? d : d0, true)), r = teil(k, 'div'), on = teil(r, 'span', ort.name); teil(r, 'small', morgens ? 'um Mitternacht' : `${hell ? 'heute ' : ''}um ${Math.floor(u.min / 60)}:${String(u.min % 60).padStart(2, '0')} Uhr`);
+  const k = el('kopf', null, W), l = teil(k, 'div', datum(d, datum(d).length > 23)), r = teil(k, 'div'), on = teil(r, 'span', ort.name); const kl = teil(r, 'small', 'Blick nach Norden, ' + (morgens ? 'Mitternacht' : `${hell ? 'heute ' : ''}${Math.floor(u.min / 60)}:${String(u.min % 60).padStart(2, '0')} Uhr`)); r.style.position = 'relative'; r.style.paddingBottom = '26px'; kl.style.cssText += ';position:absolute;right:0;bottom:0;white-space:nowrap';
   { const fr = 508 - l.offsetWidth, br = on.offsetWidth; if (br > fr) on.style.fontSize = 24 * fr / br * .98 + 'px'; }
-  const s = el('satz', null, W), li = sicht.length > 1 ? sicht.slice(0, -1).join(', ') + ' und ' + sicht[sicht.length - 1] : sicht[0];
-  einpassen(teil(s, 'div', gruss(j.tag) || 'Jemand hat die Sterne aufgehängt.'), 440); const z = teil(s, 'div', (li ? 'Dabei: ' + li + '. ' : '') + mondphase(g) + '.'); z.style.cssText = 'font-size:22px;margin-top:4px'; einpassen(z, 528);
+  const s = el('satz', null, W), reihe = x => x.length > 1 ? x.slice(0, -1).join(', ') + ' und ' + x[x.length - 1] : x[0];
+  s.style.bottom = '26px'; const gz = gruss(j.tag); einpassen(teil(s, 'div', gz || (morgens ? 'Die Stadt schläft. Die Sterne nicht.' : 'Die Stadt hat das Licht angelassen.')), 528);
+  const z = teil(s, 'div', `${mondphase(g)}. ${hinten.length ? 'Auch am Himmel: ' + reihe(hinten) + '.' : ''}`.trim()); z.style.cssText = 'font-size:22px;margin-top:5px'; einpassen(z, 528);
 }
 
 function hinweis(text, hilfe = 'Bitte in den Einstellungen der App ändern, zum Beispiel „Frankfurt“ oder „Neustadt, Bayern“.') {
@@ -399,8 +396,9 @@ function hinweis(text, hilfe = 'Bitte in den Einstellungen der App ändern, zum 
   teil(e, 'div', text); const t = teil(e, 'div', hilfe); t.style.cssText = 'font-size:24px;font-weight:400;margin-top:16px';
 }
 function marke(fertig) {
-  const alt = document.getElementById(fertig ? 'website-has-loading-element' : 'website-has-loaded');
-  if (alt) alt.id = fertig ? 'website-has-loaded' : 'website-has-loading-element';
+  const ziel = fertig ? 'website-has-loaded' : 'website-has-loading-element';
+  for (const id of ['website-has-loaded', 'website-has-loading-element']) if (id !== ziel) document.getElementById(id)?.remove();
+  if (!document.getElementById(ziel)) { const e = document.createElement('div'); e.id = ziel; document.body.append(e); }
 }
 let lauf = 0;
 async function male(app) {
