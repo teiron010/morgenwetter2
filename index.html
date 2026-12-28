@@ -37,6 +37,7 @@ html,body{margin:0;height:100%;overflow:hidden}
 <div id="blatt"></div>
 <script>
 'use strict';
+const ART = 'wetter';   // wetter, sterne oder foto
 // ===== Einstellungen =====
 // Diese Werte gelten, solange die paperlesspaper-App nichts anderes vorgibt.
 const E = {
@@ -44,7 +45,8 @@ const E = {
   stil: 'surreal',           // surreal, gemischt, impressionismus, popart
   anzeige: 'wetter',         // in der App: wetter = immer, morgens = nur von/bis, sonst Gemälde
   von: 7, bis: 9,            // Uhrzeiten für "morgens"
-  gruesse: ''                // besondere Tage, je Zeile z. B. "24.12. Frohe Weihnachten!"
+  gruesse: '',               // besondere Tage, je Zeile z. B. "24.12. Frohe Weihnachten!"
+  fotopasswort: ''           // nie hier eintragen, nur in der App
 };
 const AUFWACHEN = 60;        // Abstand in Minuten, wie in der App eingestellt
 const EIGENE_BILDER = [];    // z. B. ['bilder/1.jpg'], leer = eingebaute Gemälde
@@ -246,6 +248,27 @@ function zeigeWetter(w, d) {
   const s = el('satz', null, m.bot); [w.gruss || w.satz[0], w.gruss && w.klar ? w.klar : w.satz[1]].forEach(z => einpassen(teil(s, 'div', z), 528));
   el('quelle', QUELLE, m.bot);
 }
+// ----- Foto-Post: verschlüsselte Fotos aus dem Ordner post/
+async function entschluessle(u) {
+  const p = await crypto.subtle.importKey('raw', new TextEncoder().encode(E.fotopasswort), 'PBKDF2', false, ['deriveKey']);
+  const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u.slice(0, 16), iterations: 100000, hash: 'SHA-256' }, p, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(16, 28) }, k, u.slice(28));
+}
+async function holFoto(d) {
+  if (!E.fotopasswort) return null;
+  const a = await fetch('post/liste.json?t=' + Date.now(), { cache: 'no-store' }); if (!a.ok) return null;
+  const l = await a.json(); if (!Array.isArray(l) || !l.length) return null;
+  const f = d.getTime() - l[0].t < 864e5 ? l[0] : l[Math.floor(d.getTime() / 36e5 / BILDWECHSEL) % l.length];
+  const b = await fetch('post/' + encodeURIComponent(f.id) + '.bin'); if (!b.ok) return null;
+  let p; try { p = await entschluessle(new Uint8Array(await b.arrayBuffer())); } catch (e) { e.passwort = true; throw e; }
+  const im = new Image(); im.className = 'bild voll'; im.alt = ''; im.src = URL.createObjectURL(new Blob([p], { type: 'image/jpeg' })); await im.decode(); return im;
+}
+async function zeigeFoto(d) {
+  if (!E.fotopasswort) return hinweis('Es fehlt noch das Foto-Passwort.', 'Du findest es auf der Seite Foto-Post unter „Einmal einrichten“. Trag es in den Einstellungen dieser Integration ein.');
+  let im; try { im = await holFoto(d); } catch (e) { if (!e.passwort) throw e; return hinweis('Das Foto-Passwort stimmt nicht.', 'Bitte noch einmal von der Seite Foto-Post kopieren und in den Einstellungen einfügen.'); }
+  if (!im) return hinweis('Noch keine Post da.', 'Sobald das erste Foto geschickt wurde, erscheint es hier.');
+  blatt.replaceChildren(im); document.body.style.background = W;
+}
 async function zeigeBild(d) {
   const nr = Math.floor(d.getTime() / 36e5 / BILDWECHSEL);
   for (let i = 0; i < EIGENE_BILDER.length; i++) {
@@ -260,14 +283,16 @@ async function zeigeBild(d) {
 }
 function passe() { const s = Math.min(innerWidth / 600, innerHeight / 800); blatt.style.transform = `scale(${s}) translate(-50%,-50%)`; }
 
-function hinweis(text) {
+
+function hinweis(text, hilfe = 'Bitte in den Einstellungen der App ändern, zum Beispiel „Frankfurt“ oder „Neustadt, Bayern“.') {
   blatt.innerHTML = ''; blatt.style.background = document.body.style.background = Y;
   const e = el('satz', null, K); e.style.cssText += 'top:300px;bottom:auto;white-space:normal;font-size:34px';
-  teil(e, 'div', text); const t = teil(e, 'div', 'Bitte in den Einstellungen der App ändern, zum Beispiel „Frankfurt“ oder „Neustadt, Bayern“.'); t.style.cssText = 'font-size:24px;font-weight:400;margin-top:16px';
+  teil(e, 'div', text); const t = teil(e, 'div', hilfe); t.style.cssText = 'font-size:24px;font-weight:400;margin-top:16px';
 }
 function marke(fertig) {
-  const alt = document.getElementById(fertig ? 'website-has-loading-element' : 'website-has-loaded');
-  if (alt) alt.id = fertig ? 'website-has-loaded' : 'website-has-loading-element';
+  const ziel = fertig ? 'website-has-loaded' : 'website-has-loading-element';
+  for (const id of ['website-has-loaded', 'website-has-loading-element']) if (id !== ziel) document.getElementById(id)?.remove();
+  if (!document.getElementById(ziel)) { const e = document.createElement('div'); e.id = ziel; document.body.append(e); }
 }
 let lauf = 0;
 async function male(app) {
@@ -276,16 +301,18 @@ async function male(app) {
   ZONE = FEST.zone;
   try {
     let ort = FEST;
-    if (modus !== 'bild') { ort = await findeOrt(String(E.ort)); if (ich !== lauf) return; ZONE = ort.zone; }
+    if (modus !== 'bild' && ART !== 'foto') { ort = await findeOrt(String(E.ort)); if (ich !== lauf) return; ZONE = ort.zone; }
     const j = uhr(d);
-    if (modus === 'wetter' || (modus !== 'bild' && wetterzeit(j.min))) {
+    if (ART === 'sterne') zeigeSterne(d, ort);
+    else if (ART === 'foto') await zeigeFoto(d);
+    else if (modus === 'wetter' || (modus !== 'bild' && wetterzeit(j.min))) {
       const w = deute(await hole(ort), j); if (ich !== lauf) return;
       w.ort = ort.name; w.gruss = gruss(j.tag);
       await zeigeWetter(w, d);
     } else await zeigeBild(d);
   } catch (e) {
     console.warn(e); if (ich !== lauf) return;
-    if (e.ort) hinweis(`„${e.ort}“ habe ich nicht gefunden.`); else await zeigeBild(d);   // lieber ein Bild als falsches Wetter
+    if (e.ort) hinweis(`„${e.ort}“ habe ich nicht gefunden.`); else if (ART === 'sterne') zeigeSterne(d, FEST); else if (ART === 'foto') hinweis('Die Fotos sind gerade nicht erreichbar.', 'Beim nächsten Aufwachen versucht es der Rahmen noch einmal.'); else await zeigeBild(d);   // lieber ein Bild als falsches Wetter
   }
   await document.fonts.ready;
   if (ich === lauf) marke(true);
@@ -302,6 +329,7 @@ function uebernimm(m) {
       const z = s.wann.match(/(\d{1,2})\s*bis\s*(\d{1,2})/);
       if (z) { E.anzeige = 'morgens'; E.von = +z[1]; E.bis = +z[2]; } else E.anzeige = 'wetter';
     }
+    if (typeof s.fotopasswort === 'string') E.fotopasswort = s.fotopasswort.trim();
     if (typeof s.grusstag === 'string' || typeof s.grusstext === 'string') { E.grusstag = String(s.grusstag || ''); E.grusstext = String(s.grusstext || '').trim(); }
     if (['wetter', 'morgens'].includes(s.anzeige)) E.anzeige = s.anzeige;
     for (const k of ['von', 'bis']) if (s[k] !== '' && s[k] != null && +s[k] >= 0 && +s[k] <= 24) E[k] = +s[k];
