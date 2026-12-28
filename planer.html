@@ -58,11 +58,18 @@ a{color:#1f4f9c}
 'use strict';
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], ALLE = [1, 2, 3, 4, 5, 6, 7], $ = i => document.getElementById(i);
 const ART = { wetter: ['Morgenwetter', '#f0c81e', '#17181a'], sterne: ['Sternenhimmel', '#17181a', '#fff'], foto: ['Einzelnes Foto', '#b3261e', '#fff'], diashow: ['Diashow', '#2c6b43', '#fff'], gemaelde: ['Gemälde', '#1f4f9c', '#fff'], website: ['Website', '#fff', '#17181a'], integration: ['Integration', '#d9dcd6', '#17181a'] };
-const BASIS = 'https://integrations.paperlesspaper.de/', FERTIG = [['dwd-pollenflug', 'Pollenflug'], ['river-levels', 'Flusspegel'], ['air-quality', 'Luftqualität'], ['seasonal-produce', 'Obst und Gemüse der Saison'], ['moon-phase', 'Mondphase'], ['countdown-card', 'Countdown'], ['rss-news', 'Nachrichten (RSS)'], ['duden-wort-des-tages', 'Wort des Tages'], ['bird-of-the-day', 'Vogel des Tages'], ['fish-of-the-day', 'Fisch des Tages'], ['country-of-the-day', 'Land des Tages'], ['climate-stripes', 'Klimastreifen']];
+const BASIS = 'https://integrations.paperlesspaper.de/', FERTIG = [['apple-photos-gallery', 'iCloud-Fotoalbum'], ['dwd-pollenflug', 'Pollenflug'], ['river-levels', 'Flusspegel'], ['air-quality', 'Luftqualität'], ['seasonal-produce', 'Obst und Gemüse der Saison'], ['moon-phase', 'Mondphase'], ['countdown-card', 'Countdown'], ['rss-news', 'Nachrichten (RSS)'], ['duden-wort-des-tages', 'Wort des Tages'], ['bird-of-the-day', 'Vogel des Tages'], ['fish-of-the-day', 'Fisch des Tages'], ['country-of-the-day', 'Land des Tages'], ['climate-stripes', 'Klimastreifen']];
 let plan = [{ von: '07:00', typ: 'wetter' }, { von: '09:00', typ: 'gemaelde' }, { von: '18:00', typ: 'sterne' }], takt = 'Jede Stunde', offen = -1, entwurf = null, tag = (new Date().getDay() + 6) % 7 + 1, bekannt = false;
 const h = (n, a = {}, ...k) => { const e = document.createElement(n); for (const [s, v] of Object.entries(a)) s.startsWith('on') ? e[s] = v : s in e && s !== 'list' && typeof v !== 'object' ? e[s] = v : s === 'style' ? Object.assign(e.style, v) : e.setAttribute(s, v); e.append(...k.filter(x => x != null)); return e; };
 const min = z => { const [a, b] = z.split(':'); return +a * 60 + +b; }, tageVon = e => Array.isArray(e.tage) && e.tage.length ? e.tage : ALLE;
-function sende() { parent.postMessage({ source: 'paperlesspaper-plugin', type: 'UPDATE_SETTINGS', payload: { plan } }, '*'); }
+// Der Server hängt die Einstellungen an die Webadresse an. Darum steht der Plan dort verkleinert.
+async function entpacke(p) {
+  if (typeof p !== 'string') return p; if (!p.startsWith('z1.')) return JSON.parse(p);
+  const u = Uint8Array.from(atob(p.slice(3).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+}
+async function packe(p) { let t = ''; for (const b of new Uint8Array(await new Response(new Blob([JSON.stringify(p)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())) t += String.fromCharCode(b); return 'z1.' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+const MAX = 5000; let sendung = 0;
+async function sende() { const ich = ++sendung, p = await packe(plan); if (ich === sendung && p.length <= MAX) parent.postMessage({ source: 'paperlesspaper-plugin', type: 'UPDATE_SETTINGS', payload: { plan: p } }, '*'); }
 function hoehe() { parent.postMessage({ source: 'paperlesspaper-plugin', type: 'SET_HEIGHT', payload: { height: Math.ceil(document.documentElement.getBoundingClientRect().height) } }, '*'); }
 new ResizeObserver(hoehe).observe(document.body);
 function name(e) {
@@ -108,7 +115,7 @@ function editor() {
   const meld = h('p', { className: 'meld', role: 'status' }), schau = h('div');
   const pruef = () => !e.typ ? 'Wähl aus, was erscheinen soll.' : e.typ === 'website' && !/^(https:\/\/)?[^\s/:]+\.[^\s]+$/i.test((e.url || '').trim()) ? 'Bitte eine Adresse eingeben, die mit https:// beginnt.' : e.typ === 'integration' && !e.url ? 'Bitte eine Integration auswählen.' : e.typ === 'integration' && !e.name ? 'Diese Integration ist noch nicht geladen.' : (e.typ === 'foto' || e.typ === 'diashow') && !(e.links || []).length ? 'Bitte einen Link zu einem Bild eintragen, der mit https:// beginnt.' : '';
   box.append(h('div', { className: 'reihe' }, h('button', { textContent: 'Ansehen', onclick: () => { const f = pruef(); meld.textContent = f; if (!f) vorschau(e, schau); } }), h('button', { textContent: 'Abbrechen', onclick: () => { schliess(); male(); } })),
-    h('div', { className: 'reihe' }, h('button', { className: 'haupt', textContent: 'Übernehmen', onclick: () => { const f = pruef(); meld.textContent = f; if (f) return; if (e.url) e.url = e.url.trim(); if (offen < 0) plan.push(e); else plan[offen] = e; schliess(); sende(); male(); } })), meld, schau);
+    h('div', { className: 'reihe' }, h('button', { className: 'haupt', textContent: 'Übernehmen', onclick: async () => { const f = pruef(); meld.textContent = f; if (f) return; if (e.url) e.url = e.url.trim(); const neu = offen < 0 ? [...plan, e] : plan.map((x, i) => i === offen ? e : x); if ((await packe(neu)).length > MAX) { meld.textContent = 'Der Plan ist zu voll. Bitte ein paar Bildlinks oder Einträge entfernen.'; return; } if (e !== entwurf) return; plan = neu; schliess(); sende(); male(); } })), meld, schau);
 }
 function vorschau(e, ziel) {
   const f = h('iframe', { title: 'Vorschau', src: 'plan.html' }), k = h('div', { id: 'schau' }, f); ziel.replaceChildren(k, h('p', { className: 'meld' }, h('small', { textContent: e.typ === 'website' ? 'Bleibt das Bild leer oder grau, erlaubt diese Website keine Einbettung. Dann geht sie nur direkt über „Webseite“ in der App.' : 'Das Laden kann ein paar Sekunden dauern.' })));
@@ -122,7 +129,7 @@ function details(e, box) {
     const dia = e.typ === 'diashow', g = h('div'); let uhr;
     const lies = v => { e.links = v.split(/\s+/).filter(u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u)).slice(0, dia ? 60 : 1); clearTimeout(uhr); uhr = setTimeout(() => bilder(e, g), 600); };
     const a = { inputMode: 'url', placeholder: 'https://…/bild.jpg', autocapitalize: 'off', spellcheck: false }, t = dia ? h('textarea', { rows: 5, value: (e.links || []).join('\n'), ...a }) : text((e.links || [])[0], lies, a); if (dia) t.oninput = () => lies(t.value);
-    box.append(feld(dia ? 'Links zu den Bildern' : 'Link zum Bild', t, dia ? 'Ein Link pro Zeile. Jeder Link muss direkt zu einem Bild führen.' : 'Der Link muss direkt zum Bild führen, nicht zu einem Album.'), g);
+    box.append(feld(dia ? 'Links zu den Bildern' : 'Link zum Bild', t, dia ? 'Ein Link pro Zeile. Jeder Link muss direkt zu einem Bild führen.' : 'Der Link muss direkt zum Bild führen, nicht zu einem Album.'), g, h('p', { className: 'meld' }, h('small', { textContent: 'An Bilder aus der App kommt der Tagesplan nicht heran. Plane sie dort mit der „Playlist“ ein.' })));
     if (dia) box.append(feld('Wie oft kommt ein neues Bild?', wahl([[1, 'Jede Stunde'], [3, 'Alle 3 Stunden'], [6, 'Alle 6 Stunden'], [24, 'Jeden Tag']], e.wechsel || 3, v => { e.wechsel = +v; })), feld('Reihenfolge', wahl([['reihe', 'Der Reihe nach'], ['zufall', 'Zufällig']], e.folge || 'reihe', v => { e.folge = v; })));
     bilder(e, g);
   }
@@ -156,9 +163,9 @@ function bilder(e, box) {   // zeigt gleich, ob die Links wirklich Bilder sind
 }
 $('neu').onclick = () => oeffne(-1);
 // Die App schickt ihre Einstellungen öfter. Nur die ersten zählen, danach gilt, was hier geändert wurde.
-addEventListener('message', v => {
+addEventListener('message', async v => {
   if (v.source !== parent || bekannt) return; const m = v.data; if (!m || m.type !== 'INIT' || !m.payload) return; bekannt = true; const s = m.payload.settings || {};
-  let p = s.plan; if (typeof p === 'string') try { p = JSON.parse(p); } catch (e) { p = null; } if (Array.isArray(p)) plan = p.filter(e => e && ART[e.typ] && /^\d{2}:\d{2}$/.test(e.von)); else sende();
+  let p; try { p = await entpacke(s.plan); } catch (e) { p = null; } if (Array.isArray(p)) plan = p.filter(e => e && ART[e.typ] && /^\d{2}:\d{2}$/.test(e.von)); else sende();
   male(); hoehe();
 });
 male();

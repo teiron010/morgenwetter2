@@ -103,11 +103,16 @@ async function male() {
   }
   await document.fonts.ready; if (ich === lauf) marke(true);
 }
+// Der Server hängt die Einstellungen an die Webadresse an. Darum steht der Plan dort verkleinert.
+async function entpacke(p) {
+  if (typeof p !== 'string') return p; if (!p.startsWith('z1.')) return JSON.parse(p);
+  const u = Uint8Array.from(atob(p.slice(3).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+}
 let warten = null, letzte = '';
-addEventListener('message', v => {
+addEventListener('message', async v => {
   if (v.source !== window && v.source !== parent) return; const m = v.data, s = m && (m.type === 'INIT' || m.cmd === 'message') && m.data && m.data.meta && m.data.meta.pluginSettings; if (!s) return;
   const k = JSON.stringify(s); if (k === letzte) return; letzte = k;
-  let p = s.plan; if (typeof p === 'string') try { p = JSON.parse(p); } catch (e) { p = null; } if (Array.isArray(p)) S.plan = p;
+  clearTimeout(warten); let p; try { p = await entpacke(s.plan); } catch (e) { p = null; } if (k !== letzte) return; if (Array.isArray(p)) S.plan = p;
   if (typeof s.takt === 'string') S.takt = s.takt; S.nur = s.nur && typeof s.nur === 'object' ? s.nur : null;
   clearTimeout(warten); male();
 });
